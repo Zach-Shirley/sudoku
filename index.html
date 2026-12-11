@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku</title>
+<meta name="description" content="Sudoku with four levels graded by technique, notes, hints that explain the step, and a daily puzzle.">
+<meta name="theme-color" content="#0b0a1a">
+<meta property="og:title" content="Sudoku">
+<meta property="og:description" content="Four levels graded by technique, hints that explain the step, and a daily puzzle.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body>
+<main id="app">
+  <header>
+    <button class="icon" id="menu-btn" aria-label="New game">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div class="title"><b id="level">Sudoku</b><span id="clock">0:00</span></div>
+    <button class="icon" id="mute-btn" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9l5 6M22 9l-5 6"/></svg>
+    </button>
+    <button class="icon" id="pause-btn" aria-label="Pause">
+      <svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>
+    </button>
+  </header>
+
+  <div id="stage"><div id="board" role="grid" aria-label="Sudoku board"></div></div>
+
+  <section id="controls">
+    <p id="tip" aria-live="polite"></p>
+    <div id="hint" hidden>
+      <div class="hint-head"><b id="hint-name"></b><span id="hint-count"></span><button class="x" id="hint-close" aria-label="Close hint">✕</button></div>
+      <p id="hint-text"></p>
+      <button class="btn primary" id="hint-next"></button>
+    </div>
+    <div id="tools">
+      <button class="tool" id="undo-btn"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg><span>Undo</span></button>
+      <button class="tool" id="erase-btn"><svg viewBox="0 0 24 24"><path d="M8 18 3 13l9-9 8 8-6 6zM8 18h13"/></svg><span>Erase</span></button>
+      <button class="tool" id="notes-btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg><span>Notes</span></button>
+      <button class="tool" id="hint-btn"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
+    </div>
+    <div id="pad"></div>
+  </section>
+</main>
+
+<div class="overlay" id="menu" hidden>
+  <div class="panel">
+    <h1>Sudoku</h1>
+    <p class="sub">Fill every row, column and box with 1 to 9.</p>
+    <button class="btn primary wide" id="resume-btn" hidden>Continue</button>
+    <div class="levels" id="levels"></div>
+    <button class="btn wide daily" id="daily-btn"><b>Daily puzzle</b><small id="daily-sub"></small></button>
+  </div>
+</div>
+
+<div class="overlay" id="paused" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <p class="sub">The clock is stopped.</p>
+    <button class="btn primary wide" id="unpause-btn">Resume</button>
+    <button class="btn wide" id="restart-btn">Restart puzzle</button>
+    <button class="btn wide" id="newgame-btn">New game</button>
+  </div>
+</div>
+
+<div class="overlay end" id="won" hidden>
+  <div class="panel">
+    <h2>Solved</h2>
+    <p class="sub" id="won-text"></p>
+    <button class="btn primary wide" id="again-btn"></button>
+    <button class="btn wide" id="change-btn">Choose level</button>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

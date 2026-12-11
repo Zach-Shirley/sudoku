@@ -92,6 +92,36 @@ describe('techniques are sound', () => {
 });
 
 describe('hints', () => {
+  it('shows only steps that the number depends on, and they hold up on their own', () => {
+    const rng = E.mulberry32(17);
+    let chains = 0, longest = 0;
+    for (let n = 0; n < 45; n++) {
+      const p = newPuzzle(((n % 3) + 1) as E.Level, rng);
+      const v = p.puzzle.slice();
+      while (v.includes(0)) {
+        const chain = E.hintChain(v);
+        const last = chain[chain.length - 1];
+        const c = E.candidates(v);
+        chain.forEach((s, k) => {
+          // Everything the step relies on is really ruled out using only the steps shown.
+          for (const m of s.needs) expect(c[m.cell] & E.bit(m.digit)).toBe(0);
+          // And every earlier step feeds a later one.
+          if (k < chain.length - 1) {
+            expect(chain.slice(k + 1).some(later =>
+              later.needs.some(m => s.remove.some(r => r.cell === m.cell && r.digit === m.digit)))).toBe(true);
+          }
+          E.applyStep(v.slice(), c, s);
+        });
+        expect(last.place!.digit).toBe(p.solution[last.place!.cell]);
+        v[last.place!.cell] = last.place!.digit;
+        chains++;
+        longest = Math.max(longest, chain.length);
+      }
+    }
+    expect(chains).toBeGreaterThan(500);
+    expect(longest).toBeGreaterThan(2);
+  }, 120000);
+
   it('always ends in a correct placement', () => {
     const p = newPuzzle(3, E.mulberry32(5));
     const v = p.puzzle.slice();

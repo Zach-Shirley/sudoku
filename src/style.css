@@ -118,6 +118,12 @@ h1 { font-size: 34px; background: linear-gradient(100deg, #fff, var(--accent) 55
 .btn { border-radius: 16px; background: #ffffff10; padding: 11px 16px; min-height: 46px; font-weight: 600; }
 .btn.primary { background: linear-gradient(100deg, var(--accent), #7fb8ff); color: #120d2a; font-weight: 800; }
 .wide { width: 100%; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 8px 6px; min-height: 44px; font-weight: 600; font-size: 14px; }
+.switch small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
+.switch i { flex: none; width: 46px; height: 28px; border-radius: 14px; background: #ffffff1f; position: relative; transition: background 0.15s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.switch[aria-checked="true"] i { background: var(--accent); }
+.switch[aria-checked="true"] i::after { transform: translateX(18px); }
 .levels { display: flex; flex-direction: column; gap: 8px; }
 .level { display: grid; grid-template-columns: 1fr auto; text-align: left; align-items: center; column-gap: 10px; }
 .level b { font-size: 17px; }
@@ -145,6 +151,8 @@ h1 { font-size: 34px; background: linear-gradient(100deg, #fff, var(--accent) 55
   .panel { padding: 14px; gap: 7px; }
   h1 { font-size: 26px; }
   .levels { gap: 5px; }
+  .switch { padding: 0 6px; min-height: 36px; }
+  .switch small { display: none; }
   .btn { min-height: 40px; padding: 6px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

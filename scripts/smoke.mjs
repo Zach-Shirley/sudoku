@@ -103,8 +103,39 @@ for (const [name, opts] of sizes) {
   check(g.done && g.values.join() === g.solution.join(), `${name}: Expert solved by hints alone [${[...names].join(', ')}]`);
   await p.waitForSelector('#won:not([hidden])');
 
-  // Daily and the other levels start.
+  // Mistake check: off by default, turns a wrong number red when switched on.
   await press('#change-btn');
+  await press('.level[data-level="0"]');
+  g = await saved();
+  const at = g.values.indexOf(0);
+  // A wrong number that does not clash with anything visible, so only the check can catch it.
+  const lie = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => d !== g.solution[at] && g.values.every((v, i) =>
+    v !== d || (Math.floor(i / 9) !== Math.floor(at / 9) && i % 9 !== at % 9 &&
+      (Math.floor(i / 27) !== Math.floor(at / 27) || Math.floor((i % 9) / 3) !== Math.floor((at % 9) / 3)))));
+  await press(`.cell[data-i="${at}"]`);
+  const red = () => p.$eval(`.cell[data-i="${at}"]`, e => e.classList.contains('bad'));
+  if (lie) {
+    await press(`#pad .num:nth-child(${lie})`);
+    check(!(await red()), `${name}: mistake check is off by default`);
+    await press('#pause-btn');
+    await press('#paused .check-toggle');
+    await p.screenshot({ path: `test-shots/${name}-paused.png` });
+    await press('#unpause-btn');
+    check(await red() && (await saved()).checked === true, `${name}: switched on, the wrong number turns red`);
+    await p.reload();
+    await p.waitForSelector('.cell .v');
+    check(await red(), `${name}: mistake check survives reload`);
+    await press('#menu-btn');
+    await p.screenshot({ path: `test-shots/${name}-menu-on.png` });
+    await press('#menu .check-toggle');
+    await press('#resume-btn');
+    check(!(await red()), `${name}: switched off, back to normal`);
+  }
+  await press('#menu-btn');
+  await press('.level[data-level="3"]');
+
+  // Daily and the other levels start.
+  await press('#menu-btn');
   await press('#daily-btn');
   check((await saved()).daily !== null, `${name}: daily starts`);
   for (const level of [1, 2]) {

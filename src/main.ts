@@ -15,6 +15,8 @@ interface Game {
   elapsed: number;
   hints: number;
   done: boolean;
+  /** Mistake check was on at some point, so the time does not count as a best. */
+  checked?: boolean;
 }
 interface Stats { solved: number[]; best: (number | null)[]; dailies: string[] }
 
@@ -34,6 +36,7 @@ let game: Game | null = null;
 let selected = -1;
 let noteMode = false;
 let paused = false;
+let showMistakes = localStorage.getItem('sudoku.mistakes') === '1';
 let hint: { chain: E.Step[]; at: number } | null = null;
 
 const today = () => {
@@ -84,7 +87,7 @@ function render() {
     const v = g.values[i];
     const cls = el.classList;
     cls.toggle('given', !!g.puzzle[i]);
-    cls.toggle('bad', bad.has(i) && !g.puzzle[i]);
+    cls.toggle('bad', !g.puzzle[i] && (bad.has(i) || (showMistakes && !!v && v !== g.solution[i])));
     cls.toggle('clash', bad.has(i) && !!g.puzzle[i]);
     cls.toggle('sel', i === selected && !step);
     cls.toggle('peer', !step && selected >= 0 && i !== selected && E.PEERS[selected].includes(i));
@@ -169,6 +172,9 @@ function place(i: number, d: number) {
   if (clash) {
     sounds.wrong();
     say(`There is already a ${d} in that row, column or box.`);
+  } else if (showMistakes && d !== g.solution[i]) {
+    sounds.wrong();
+    say(`That ${d} is not right.`);
   } else {
     for (const p of E.PEERS[i]) g.notes[p] &= ~E.bit(d);
     sounds.place(d);
@@ -256,8 +262,8 @@ function win() {
   const g = game!;
   g.done = true;
   const best = stats.best[g.level];
-  // Times only count as a best when no hint was used.
-  const record = !g.hints && (best === null || g.elapsed < best);
+  // Times only count as a best without hints or the mistake check.
+  const record = !g.hints && !g.checked && (best === null || g.elapsed < best);
   if (record) stats.best[g.level] = g.elapsed;
   stats.solved[g.level]++;
   if (g.daily && !stats.dailies.includes(g.daily)) stats.dailies.push(g.daily);
@@ -266,6 +272,7 @@ function win() {
   cells.forEach((el, i) => setTimeout(() => flash(el), (E.rowOf(i) + E.colOf(i)) * 45));
   const parts = [`${g.daily ? 'Daily puzzle' : E.LEVELS[g.level]} in ${time(g.elapsed)}.`];
   if (g.hints) parts.push(`${g.hints} hint${g.hints > 1 ? 's' : ''} used.`);
+  else if (g.checked) parts.push('Mistake check was on.');
   else if (record && best !== null) parts.push('New best time.');
   else if (best !== null) parts.push(`Best: ${time(best)}.`);
   $('won-text').textContent = parts.join(' ');
@@ -280,7 +287,7 @@ function begin(level: E.Level, daily: string | null = null) {
   const p = daily ? dailyPuzzle(daily) : newPuzzle(level);
   game = {
     level: p.level, daily, puzzle: p.puzzle, solution: p.solution, values: p.puzzle.slice(),
-    notes: new Array(81).fill(0), history: [], elapsed: 0, hints: 0, done: false,
+    notes: new Array(81).fill(0), history: [], elapsed: 0, hints: 0, done: false, checked: showMistakes,
   };
   selected = game.values.indexOf(0);
   noteMode = false;
@@ -347,6 +354,7 @@ $('restart-btn').addEventListener('click', () => {
   g.history = [];
   g.elapsed = 0;
   g.hints = 0;
+  g.checked = showMistakes;
   hint = null;
   say('');
   persist();
@@ -364,6 +372,19 @@ $('notes-btn').addEventListener('click', () => {
 $('hint-btn').addEventListener('click', askHint);
 $('hint-next').addEventListener('click', hintNext);
 $('hint-close').addEventListener('click', () => { hint = null; render(); });
+
+const checkToggles = [...document.querySelectorAll<HTMLButtonElement>('.check-toggle')];
+const showCheck = () => { for (const t of checkToggles) t.setAttribute('aria-checked', String(showMistakes)); };
+for (const toggle of checkToggles) {
+  toggle.addEventListener('click', () => {
+    showMistakes = !showMistakes;
+    try { localStorage.setItem('sudoku.mistakes', showMistakes ? '1' : '0'); } catch { /* storage blocked */ }
+    if (showMistakes && game && !game.done) { game.checked = true; persist(); }
+    showCheck();
+    render();
+  });
+}
+showCheck();
 
 const muteButton = $('mute-btn');
 const showMute = () => {

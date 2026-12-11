@@ -107,7 +107,12 @@ export interface Step {
   area: number[];
   place?: Mark;
   remove: Mark[];
+  /** Candidates that must already be ruled out for this step to be true. */
+  needs: Mark[];
 }
+
+const absent = (cells: number[], mask: number): Mark[] =>
+  cells.flatMap(cell => digits(mask).map(digit => ({ cell, digit })));
 
 function removals(c: number[], cells: number[], mask: number): Mark[] {
   const out: Mark[] = [];
@@ -115,8 +120,8 @@ function removals(c: number[], cells: number[], mask: number): Mark[] {
   return out;
 }
 
-function placement(name: string, cell: number, digit: number, area: number[], text: string): Step {
-  return { name, tier: 0, text, cells: [cell], area, place: { cell, digit }, remove: [] };
+function placement(name: string, cell: number, digit: number, area: number[], text: string, needs: Mark[]): Step {
+  return { name, tier: 0, text, cells: [cell], area, place: { cell, digit }, remove: [], needs };
 }
 
 function findSingle(v: Grid, c: number[]): Step | null {
@@ -126,7 +131,8 @@ function findSingle(v: Grid, c: number[]): Step | null {
     if (empty === 1 && count(c[cell]) === 1) {
       const d = digits(c[cell])[0];
       return placement('Last empty cell', cell, d, UNITS[u],
-        `${cap(unitName(u))} has just one empty cell, and the only number missing from it is ${d}.`);
+        `${cap(unitName(u))} has just one empty cell, and the only number missing from it is ${d}.`,
+        absent([cell], 511 & ~bit(d)));
     }
   }
   // Boxes first: they are the easiest place to spot a hidden single.
@@ -139,14 +145,16 @@ function findSingle(v: Grid, c: number[]): Step | null {
       const d = digits(only)[0];
       const at = UNITS[u].find(i => c[i] & bit(d))!;
       return placement('Hidden single', at, d, UNITS[u],
-        `${cap(unitName(u))} needs a ${d}, and this is the only cell in it that can still take one.`);
+        `${cap(unitName(u))} needs a ${d}, and this is the only cell in it that can still take one.`,
+        absent(UNITS[u].filter(i => i !== at), bit(d)));
     }
   }
   for (let i = 0; i < 81; i++) {
     if (!v[i] && count(c[i]) === 1) {
       const d = digits(c[i])[0];
       return placement('Naked single', i, d, [...PEERS[i], i],
-        `Look at this cell's row, column and box. Every number except ${d} is ruled out, so it must be ${d}.`);
+        `Look at this cell's row, column and box. Every number except ${d} is ruled out, so it must be ${d}.`,
+        absent([i], 511 & ~bit(d)));
     }
   }
   return null;
@@ -181,8 +189,10 @@ function findLocked(c: number[], pos: number[]): Step | null {
       const remove = removals(c, UNITS[line].filter(i => boxOf(i) !== b), bit(d));
       if (remove.length) {
         const name = unitName(line);
+        const at = cellsAt(b + 18, m);
         return {
-          name: 'Pointing', tier: 1, cells: cellsAt(b + 18, m), area: [...BOXES[b], ...UNITS[line]], remove,
+          name: 'Pointing', tier: 1, cells: at, area: [...BOXES[b], ...UNITS[line]], remove,
+          needs: absent(BOXES[b].filter(i => !at.includes(i)), bit(d)),
           text: `In box ${b + 1}, ${d} can only go in ${name}. So ${name} gets its ${d} inside this box, and ${d} can be ruled out in the rest of ${name}.`,
         };
       }
@@ -200,6 +210,7 @@ function findLocked(c: number[], pos: number[]): Step | null {
       if (remove.length) {
         return {
           name: 'Box line reduction', tier: 1, cells: at, area: [...UNITS[u], ...BOXES[b]], remove,
+          needs: absent(UNITS[u].filter(i => !at.includes(i)), bit(d)),
           text: `In ${unitName(u)}, ${d} can only go inside box ${b + 1}. So that box gets its ${d} there, and ${d} can be ruled out in the rest of the box.`,
         };
       }
@@ -247,6 +258,7 @@ function findSubset(c: number[], pos: number[]): Step | null {
         const remove = removals(c, empty.filter(i => !group.includes(i)), mask);
         return remove.length ? {
           name: `Naked ${word}`, tier: 2, cells: group, area: UNITS[u], remove,
+          needs: absent(group, 511 & ~mask),
           text: `${list(group.map(cellName))} can only hold ${list(digits(mask))}. Those ${num} cells will use up those ${num} numbers, so rule them out elsewhere in ${unitName(u)}.`,
         } : null;
       });
@@ -263,6 +275,7 @@ function findSubset(c: number[], pos: number[]): Step | null {
         const remove = removals(c, cells, 511 & ~mask);
         return remove.length ? {
           name: `Hidden ${word}`, tier: 2, cells, area: UNITS[u], remove,
+          needs: absent(UNITS[u].filter(i => !cells.includes(i)), mask),
           text: `In ${unitName(u)}, the numbers ${list(ds)} only fit in ${list(cells.map(cellName))}. Those cells must hold them, so rule out everything else there.`,
         } : null;
       });
@@ -294,6 +307,7 @@ function findFish(c: number[], pos: number[], size: 2 | 3): Step | null {
         const cs = list(covers.map(x => x + 1));
         return {
           name: size === 2 ? 'X-Wing' : 'Swordfish', tier: 3, cells, remove,
+          needs: absent(lines.flatMap(l => UNITS[l + offset]).filter(i => !cells.includes(i)), bit(d)),
           area: [...lines.flatMap(l => UNITS[l + offset]), ...coverCells],
           text: `In ${baseWord} ${bs}, ${d} only fits in ${coverWord} ${cs}. Those ${baseWord} will take one ${d} in each of those ${coverWord}, so rule out ${d} everywhere else in ${coverWord} ${cs}.`,
         };
@@ -318,6 +332,7 @@ function findXYWing(c: number[]): Step | null {
       const [x, y] = digits(c[p]);
       return {
         name: 'XY-Wing', tier: 3, cells: [p, a, b], remove, area: [p, a, b],
+        needs: [p, a, b].flatMap(i => absent([i], 511 & ~c[i])),
         text: `${cellName(p)} is ${x} or ${y}. Whichever it is, one of ${cellName(a)} and ${cellName(b)} is forced to be ${d}. So any cell that sees both of those cannot be ${d}.`,
       };
     }
@@ -364,7 +379,21 @@ export function grade(puzzle: Grid, max: Level = 3): Level | null {
   return tier;
 }
 
-/** The steps from this position up to and including the next number that can be placed. */
+/** Drops the earlier steps that the last one does not depend on, directly or indirectly. */
+function relevant(chain: Step[]): Step[] {
+  const key = (m: Mark) => m.cell * 10 + m.digit;
+  const last = chain[chain.length - 1];
+  const wanted = new Set(last.needs.map(key));
+  const kept = [last];
+  for (let i = chain.length - 2; i >= 0; i--) {
+    if (!chain[i].remove.some(r => wanted.has(key(r)))) continue;
+    kept.unshift(chain[i]);
+    for (const n of chain[i].needs) wanted.add(key(n));
+  }
+  return kept;
+}
+
+/** The steps needed from this position to place the next number. */
 export function hintChain(values: Grid): Step[] {
   const v = values.slice();
   const c = candidates(v);
@@ -373,7 +402,7 @@ export function hintChain(values: Grid): Step[] {
     const s = findStep(v, c);
     if (!s) return [];
     out.push(s);
-    if (s.place) return out;
+    if (s.place) return relevant(out);
     applyStep(v, c, s);
   }
   return [];
